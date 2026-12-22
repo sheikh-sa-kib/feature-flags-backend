@@ -83,16 +83,6 @@ services:
     networks: [internal]
     mem_limit: 192m
 
-  dashboard:
-    build: { context: ., dockerfile: apps/dashboard/Dockerfile }
-    image: switchboard-dashboard:latest
-    restart: unless-stopped
-    depends_on:
-      api: { condition: service_healthy }
-    networks:
-      edge: { aliases: [switchboard-dashboard] }
-    mem_limit: 256m
-
 volumes:
   pgdata:
 

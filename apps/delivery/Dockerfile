@@ -6,7 +6,6 @@ COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/eval-core/package.json packages/eval-core/
 COPY packages/sdk/package.json packages/sdk/
 COPY apps/delivery/package.json apps/delivery/
-COPY apps/dashboard/package.json apps/dashboard/
 # shortcut: devDependencies kept because the API runs TypeScript through tsx; bundle with tsup to slim it
 RUN npm ci -w apps/delivery -w packages/eval-core --include-workspace-root --no-audit --no-fund && npm cache clean --force
 COPY packages/eval-core packages/eval-core

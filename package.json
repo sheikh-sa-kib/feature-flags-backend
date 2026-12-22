@@ -6,17 +6,15 @@
   "workspaces": [
     "packages/eval-core",
     "packages/sdk",
-    "apps/delivery",
-    "apps/dashboard"
+    "apps/delivery"
   ],
   "scripts": {
     "up": "docker compose up -d --wait",
     "down": "docker compose down",
-    "dev": "concurrently -n api,worker,dash -c blue,magenta,green \"npm run dev:api\" \"npm run dev:worker\" \"npm run dev:dash\"",
+    "dev": "concurrently -n api,worker \"npm run dev:api\" \"npm run dev:worker\"",
     "dev:api": "npm -w apps/delivery run dev",
     "dev:worker": "npm -w apps/delivery run dev:worker",
-    "dev:dash": "npm -w apps/dashboard run dev",
-    "build": "npm -w packages/eval-core run build && npm -w packages/sdk run build && npm -w apps/dashboard run build",
+    "build": "npm -w packages/eval-core run build && npm -w packages/sdk run build",
     "migrate": "npm -w apps/delivery run migrate",
     "migrate:down": "npm -w apps/delivery run migrate:down",
     "seed": "npm -w apps/delivery run seed",
@@ -27,7 +25,7 @@
     "test:sdk": "npm -w packages/sdk run test",
     "test:delivery": "npm -w apps/delivery run test",
     "bench:eval": "tsx tools/bench-eval.ts",
-    "typecheck": "npm -w packages/eval-core run typecheck && npm -w packages/sdk run typecheck && npm -w apps/delivery run typecheck && npm -w apps/dashboard run typecheck",
+    "typecheck": "npm -w packages/eval-core run typecheck && npm -w packages/sdk run typecheck && npm -w apps/delivery run typecheck",
     "lint": "npm run typecheck"
   },
   "devDependencies": {

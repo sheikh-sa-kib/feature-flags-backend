@@ -36,7 +36,6 @@ jobs:
       - run: npm run migrate
       - run: npm test
       - run: npm run test:monotonic
-      - run: npm -w apps/dashboard run build
 
   docker:
     runs-on: ubuntu-24.04
@@ -44,5 +43,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -f apps/delivery/Dockerfile -t switchboard-api:ci .
-      - run: docker build -f apps/dashboard/Dockerfile -t switchboard-dashboard:ci .
       - run: cp .env.prod.example .env.prod && docker compose -f compose.prod.yaml --env-file .env.prod config --quiet
