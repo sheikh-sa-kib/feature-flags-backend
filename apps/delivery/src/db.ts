@@ -3,6 +3,8 @@ import { Redis } from 'ioredis';
 import { config } from './config.js';
 
 export const pool = new pg.Pool({ connectionString: config.DATABASE_URL, max: 10 });
+// An idle connection the database drops (Neon suspends) must not crash the process
+pool.on('error', (err) => console.error('idle database connection lost', err.message));
 export const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 2 });
 
 export async function tx<T>(fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {

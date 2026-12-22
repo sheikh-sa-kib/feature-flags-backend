@@ -80,23 +80,31 @@ export async function runSchedulerOnce(pool: pg.Pool, redis: Redis): Promise<{ a
   return { applied, failed, expired };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { config } = await import('./config.js');
-  const { pool, redis } = await import('./db.js');
+/** Runs a pass every tick. The returned function stops it and waits for the pass in progress. */
+export function startScheduler(pool: pg.Pool, redis: Redis, tickMs: number): () => Promise<void> {
   let running: Promise<unknown> = Promise.resolve();
-  let stopping = false;
   const tick = setInterval(() => {
     running = runSchedulerOnce(pool, redis)
       .then((r) => (r.applied || r.failed || r.expired) && console.log(JSON.stringify({ msg: 'scheduler pass', ...r })))
       .catch((err) => console.error('scheduler pass failed', err));
-  }, config.SCHEDULE_TICK_MS);
-  console.log(`worker started, tick ${config.SCHEDULE_TICK_MS}ms`);
+  }, tickMs);
+  console.log(`scheduler started, tick ${tickMs}ms`);
+  return async () => {
+    clearInterval(tick);
+    await running;
+  };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { config } = await import('./config.js');
+  const { pool, redis } = await import('./db.js');
+  const stop = startScheduler(pool, redis, config.SCHEDULE_TICK_MS);
+  let stopping = false;
   for (const sig of ['SIGTERM', 'SIGINT'] as const) {
     process.once(sig, async () => {
       if (stopping) return;
       stopping = true;
-      clearInterval(tick);
-      await running; // finish the pass in progress
+      await stop();
       await Promise.allSettled([pool.end(), redis.quit()]);
       process.exit(0);
     });

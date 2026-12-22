@@ -16,6 +16,8 @@ const schema = z.object({
   WEB_ORIGIN: z.string().url().default('http://localhost:3000'),
   SSE_PING_INTERVAL_MS: z.coerce.number().int().positive().default(25_000),
   SSE_MAX_CONNECTIONS: z.coerce.number().int().positive().default(5_000),
+  // 'true' runs the scheduler inside the API, for hosts that offer no separate worker
+  RUN_SCHEDULER: z.enum(['true', 'false']).default('false'),
   SCHEDULE_TICK_MS: z.coerce.number().int().positive().default(15_000),
 });
 

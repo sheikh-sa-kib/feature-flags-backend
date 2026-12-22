@@ -88,7 +88,9 @@ const keys = await tx(async (c) => {
   return out;
 });
 
-await redis.flushdb(); // cached payloads/versions describe the old data
+// Cached payloads/versions describe the old data. Only our keys: the Redis database may be shared.
+const stale = await redis.keys('sb:*');
+if (stale.length) await redis.del(...stale);
 console.log('Seeded project "acme". Login: nadia@switchboard.test / demo-password');
 console.log('Server SDK keys (shown once):');
 for (const [env, key] of Object.entries(keys)) console.log(`  ${env.padEnd(12)} ${key}`);
