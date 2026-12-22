@@ -1,0 +1,48 @@
+name: CI
+on:
+  pull_request: {}
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-switchboard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env: { POSTGRES_USER: sw, POSTGRES_PASSWORD: sw, POSTGRES_DB: switchboard }
+        ports: ["5436:5432"]
+        options: --health-cmd "pg_isready -U sw" --health-interval 3s --health-retries 20
+      redis:
+        image: redis:8-alpine
+        ports: ["6382:6379"]
+    env:
+      DATABASE_URL: postgres://sw:sw@localhost:5436/switchboard
+      REDIS_URL: redis://localhost:6382
+      SESSION_SECRET: ci-only-session-secret-ci-only-session-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: package-lock.json }
+      - run: npm ci
+      - run: npm -w packages/eval-core run build && npm -w packages/sdk run build
+      - run: npm run typecheck
+      - run: npm run migrate
+      - run: npm test
+      - run: npm run test:monotonic
+      - run: npm -w apps/dashboard run build
+
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f apps/delivery/Dockerfile -t switchboard-api:ci .
+      - run: docker build -f apps/dashboard/Dockerfile -t switchboard-dashboard:ci .
+      - run: cp .env.prod.example .env.prod && docker compose -f compose.prod.yaml --env-file .env.prod config --quiet

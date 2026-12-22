@@ -1,0 +1,102 @@
+# Postgres and Redis publish NO ports. Redis holds only rebuildable data (payload cache, SDK-key
+# cache, version counters, pub/sub), so it runs without persistence.
+name: switchboard
+
+x-api-env: &api-env
+  NODE_ENV: production
+  DATABASE_URL: postgresql://${APP_DB_USER:-switchboard_app}:${APP_DB_PASSWORD:?set APP_DB_PASSWORD}@postgres:5432/switchboard
+  REDIS_URL: redis://redis:6379/0
+  SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET}
+  COOKIE_SECURE: ${COOKIE_SECURE:-true}
+  WEB_ORIGIN: ${PUBLIC_URL:?set PUBLIC_URL}
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: switchboard
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: switchboard
+      APP_DB_USER: ${APP_DB_USER:-switchboard_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=60"]
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./infra/postgres/10-app-role.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U switchboard -d switchboard"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [internal]
+    mem_limit: 512m
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [internal]
+    mem_limit: 96m
+
+  migrate:
+    build: &api-build { context: ., dockerfile: apps/delivery/Dockerfile }
+    image: switchboard-api:latest
+    command: ["node", "--import", "tsx", "src/db/migrate.ts", "up"]
+    environment:
+      <<: *api-env
+      DATABASE_URL: postgresql://switchboard:${POSTGRES_PASSWORD}@postgres:5432/switchboard
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [internal]
+    restart: "no"
+
+  api:
+    build: *api-build
+    image: switchboard-api:latest
+    restart: unless-stopped
+    environment: *api-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    networks:
+      internal: {}
+      edge: { aliases: [switchboard-api] }
+    stop_grace_period: 15s
+    mem_limit: 256m
+
+  worker:
+    build: *api-build
+    image: switchboard-api:latest
+    restart: unless-stopped
+    command: ["node", "--import", "tsx", "src/worker.ts"]
+    environment: *api-env
+    healthcheck: { disable: true }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    networks: [internal]
+    mem_limit: 192m
+
+  dashboard:
+    build: { context: ., dockerfile: apps/dashboard/Dockerfile }
+    image: switchboard-dashboard:latest
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+    networks:
+      edge: { aliases: [switchboard-dashboard] }
+    mem_limit: 256m
+
+volumes:
+  pgdata:
+
+networks:
+  internal: {}
+  edge:
+    external: true

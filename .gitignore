@@ -1,0 +1,12 @@
+docs/
+node_modules/
+dist/
+.next/
+.turbo/
+*.tsbuildinfo
+.env
+.env.local
+coverage/
+.switchboard/
+*.log
+.DS_Store

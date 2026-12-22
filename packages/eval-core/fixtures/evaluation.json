@@ -1,0 +1,268 @@
+{
+  "_comment": "THE CONTRACT (TechSpec §7). Every value here is either hand-crafted for a specific code path or computed once against a verified independent MurmurHash3 implementation (see tests/murmur3.test.ts and tests/bucket.test.ts for provenance) and then committed. Golden bucket values must never change — see Rules.md §11 item 3.",
+  "configs": {
+    "base": {
+      "version": 1,
+      "environment": "test",
+      "generatedAt": "2026-01-01T00:00:00.000Z",
+      "segments": {
+        "beta-customers": {
+          "key": "beta-customers",
+          "salt": "seg-salt-1",
+          "conditions": [{ "attribute": "plan", "op": "in", "values": ["beta", "internal"] }],
+          "rolloutPercent": 100000
+        },
+        "half-of-beta": {
+          "key": "half-of-beta",
+          "salt": "seg-salt-2",
+          "conditions": [{ "attribute": "plan", "op": "in", "values": ["beta"] }],
+          "rolloutPercent": 50000
+        }
+      },
+      "flags": {
+        "flag-off": {
+          "key": "flag-off",
+          "type": "boolean",
+          "on": false,
+          "salt": "s1",
+          "variations": [{ "id": 0, "value": false, "name": "off" }, { "id": 1, "value": true, "name": "on" }],
+          "offVariation": 0,
+          "fallthrough": { "variation": 1 }
+        },
+        "flag-targets": {
+          "key": "flag-targets",
+          "type": "string",
+          "on": true,
+          "salt": "s2",
+          "variations": [
+            { "id": 0, "value": "fallthrough-value", "name": "default" },
+            { "id": 1, "value": "target-value", "name": "targeted" },
+            { "id": 2, "value": "rule-value", "name": "ruled" }
+          ],
+          "offVariation": 0,
+          "individualTargets": [{ "variation": 1, "keys": ["u_42", "u_77"] }],
+          "rules": [
+            { "id": "r1", "conditions": [{ "attribute": "country", "op": "in", "values": ["BD", "IN"] }], "variation": 2 }
+          ],
+          "fallthrough": { "variation": 0 }
+        },
+        "flag-rule-order": {
+          "key": "flag-rule-order",
+          "type": "string",
+          "on": true,
+          "salt": "s3",
+          "variations": [
+            { "id": 0, "value": "default", "name": "default" },
+            { "id": 1, "value": "rule-1", "name": "rule-1" },
+            { "id": 2, "value": "rule-2", "name": "rule-2" },
+            { "id": 3, "value": "rule-3", "name": "rule-3" }
+          ],
+          "offVariation": 0,
+          "rules": [
+            { "id": "r1", "conditions": [{ "attribute": "country", "op": "equals", "value": "BD" }], "variation": 1 },
+            { "id": "r2", "conditions": [{ "attribute": "plan", "op": "equals", "value": "pro" }], "variation": 2 },
+            { "id": "r3", "conditions": [{ "attribute": "plan", "op": "equals", "value": "free" }], "variation": 3 }
+          ],
+          "fallthrough": { "variation": 0 }
+        },
+        "flag-segment-full": {
+          "key": "flag-segment-full",
+          "type": "boolean",
+          "on": true,
+          "salt": "s4",
+          "variations": [{ "id": 0, "value": false, "name": "off" }, { "id": 1, "value": true, "name": "on" }],
+          "offVariation": 0,
+          "rules": [{ "id": "r1", "conditions": [{ "segment": "beta-customers" }], "variation": 1 }],
+          "fallthrough": { "variation": 0 }
+        },
+        "flag-segment-partial": {
+          "key": "flag-segment-partial",
+          "type": "boolean",
+          "on": true,
+          "salt": "s5",
+          "variations": [{ "id": 0, "value": false, "name": "off" }, { "id": 1, "value": true, "name": "on" }],
+          "offVariation": 0,
+          "rules": [{ "id": "r1", "conditions": [{ "segment": "half-of-beta" }], "variation": 1 }],
+          "fallthrough": { "variation": 0 }
+        },
+        "flag-bucketby": {
+          "key": "flag-bucketby",
+          "type": "string",
+          "on": true,
+          "salt": "bk-salt",
+          "variations": [{ "id": 0, "value": "base", "name": "base" }, { "id": 1, "value": "pro", "name": "pro" }],
+          "offVariation": 0,
+          "fallthrough": {
+            "rollout": { "bucketBy": "accountId", "weights": [{ "variation": 1, "weight": 50000 }, { "variation": 0, "weight": 50000 }] }
+          }
+        },
+        "new-checkout": {
+          "key": "new-checkout",
+          "type": "boolean",
+          "on": true,
+          "salt": "7f3a91c2",
+          "variations": [{ "id": 0, "value": false, "name": "off" }, { "id": 1, "value": true, "name": "on" }],
+          "offVariation": 0,
+          "fallthrough": {
+            "rollout": { "bucketBy": "key", "weights": [{ "variation": 1, "weight": 50000 }, { "variation": 0, "weight": 50000 }] }
+          }
+        },
+        "flag-zero-weight": {
+          "key": "flag-zero-weight",
+          "type": "boolean",
+          "on": true,
+          "salt": "zw-salt",
+          "variations": [{ "id": 0, "value": false, "name": "off" }, { "id": 1, "value": true, "name": "on" }],
+          "offVariation": 0,
+          "fallthrough": {
+            "rollout": { "bucketBy": "key", "weights": [{ "variation": 0, "weight": 0 }, { "variation": 1, "weight": 100000 }] }
+          }
+        },
+        "flag-single-variation-rollout": {
+          "key": "flag-single-variation-rollout",
+          "type": "boolean",
+          "on": true,
+          "salt": "sv-salt",
+          "variations": [{ "id": 0, "value": true, "name": "only" }],
+          "offVariation": 0,
+          "fallthrough": {
+            "rollout": { "bucketBy": "key", "weights": [{ "variation": 0, "weight": 100000 }] }
+          }
+        },
+        "flag-malformed": {
+          "key": "flag-malformed",
+          "type": "boolean",
+          "on": true,
+          "salt": "mf-salt",
+          "variations": [{ "id": 0, "value": false, "name": "off" }, { "id": 1, "value": true, "name": "on" }],
+          "offVariation": 0,
+          "fallthrough": {}
+        },
+        "op-in": { "key": "op-in", "type": "string", "on": true, "salt": "op", "variations": [{ "id": 0, "value": "no-match", "name": "no" }, { "id": 1, "value": "matched", "name": "yes" }], "offVariation": 0, "rules": [{ "id": "r", "conditions": [{ "attribute": "country", "op": "in", "values": ["BD", "IN"] }], "variation": 1 }], "fallthrough": { "variation": 0 } },
+        "op-notin": { "key": "op-notin", "type": "string", "on": true, "salt": "op", "variations": [{ "id": 0, "value": "no-match", "name": "no" }, { "id": 1, "value": "matched", "name": "yes" }], "offVariation": 0, "rules": [{ "id": "r", "conditions": [{ "attribute": "country", "op": "notIn", "values": ["BD", "IN"] }], "variation": 1 }], "fallthrough": { "variation": 0 } },
+        "op-equals": { "key": "op-equals", "type": "string", "on": true, "salt": "op", "variations": [{ "id": 0, "value": "no-match", "name": "no" }, { "id": 1, "value": "matched", "name": "yes" }], "offVariation": 0, "rules": [{ "id": "r", "conditions": [{ "attribute": "plan", "op": "equals", "value": "pro" }], "variation": 1 }], "fallthrough": { "variation": 0 } },
+        "op-notequals": { "key": "op-notequals", "type": "string", "on": true, "salt": "op", "variations": [{ "id": 0, "value": "no-match", "name": "no" }, { "id": 1, "value": "matched", "name": "yes" }], "offVariation": 0, "rules": [{ "id": "r", "conditions": [{ "attribute": "plan", "op": "notEquals", "value": "pro" }], "variation": 1 }], "fallthrough": { "variation": 0 } },
+        "op-contains": { "key": "op-contains", "type": "string", "on": true, "salt": "op", "variations": [{ "id": 0, "value": "no-match", "name": "no" }, { "id": 1, "value": "matched", "name": "yes" }], "offVariation": 0, "rules": [{ "id": "r", "conditions": [{ "attribute": "email", "op": "contains", "value": "@acme.test" }], "variation": 1 }], "fallthrough": { "variation": 0 } },
+        "op-startswith": { "key": "op-startswith", "type": "string", "on": true, "salt": "op", "variations": [{ "id": 0, "value": "no-match", "name": "no" }, { "id": 1, "value": "matched", "name": "yes" }], "offVariation": 0, "rules": [{ "id": "r", "conditions": [{ "attribute": "plan", "op": "startsWith", "value": "ent" }], "variation": 1 }], "fallthrough": { "variation": 0 } },
+        "op-endswith": { "key": "op-endswith", "type": "string", "on": true, "salt": "op", "variations": [{ "id": 0, "value": "no-match", "name": "no" }, { "id": 1, "value": "matched", "name": "yes" }], "offVariation": 0, "rules": [{ "id": "r", "conditions": [{ "attribute": "email", "op": "endsWith", "value": ".test" }], "variation": 1 }], "fallthrough": { "variation": 0 } },
+        "op-matchesregex": { "key": "op-matchesregex", "type": "string", "on": true, "salt": "op", "variations": [{ "id": 0, "value": "no-match", "name": "no" }, { "id": 1, "value": "matched", "name": "yes" }], "offVariation": 0, "rules": [{ "id": "r", "conditions": [{ "attribute": "email", "op": "matchesRegex", "value": "^[a-z]+@acme\\.test$" }], "variation": 1 }], "fallthrough": { "variation": 0 } },
+        "op-greaterthan": { "key": "op-greaterthan", "type": "string", "on": true, "salt": "op", "variations": [{ "id": 0, "value": "no-match", "name": "no" }, { "id": 1, "value": "matched", "name": "yes" }], "offVariation": 0, "rules": [{ "id": "r", "conditions": [{ "attribute": "age", "op": "greaterThan", "value": 9 }], "variation": 1 }], "fallthrough": { "variation": 0 } },
+        "op-lessthan": { "key": "op-lessthan", "type": "string", "on": true, "salt": "op", "variations": [{ "id": 0, "value": "no-match", "name": "no" }, { "id": 1, "value": "matched", "name": "yes" }], "offVariation": 0, "rules": [{ "id": "r", "conditions": [{ "attribute": "age", "op": "lessThan", "value": 9 }], "variation": 1 }], "fallthrough": { "variation": 0 } },
+        "op-before": { "key": "op-before", "type": "string", "on": true, "salt": "op", "variations": [{ "id": 0, "value": "no-match", "name": "no" }, { "id": 1, "value": "matched", "name": "yes" }], "offVariation": 0, "rules": [{ "id": "r", "conditions": [{ "attribute": "signupDate", "op": "before", "value": "2026-01-01T00:00:00Z" }], "variation": 1 }], "fallthrough": { "variation": 0 } },
+        "op-after": { "key": "op-after", "type": "string", "on": true, "salt": "op", "variations": [{ "id": 0, "value": "no-match", "name": "no" }, { "id": 1, "value": "matched", "name": "yes" }], "offVariation": 0, "rules": [{ "id": "r", "conditions": [{ "attribute": "signupDate", "op": "after", "value": "2026-01-01T00:00:00Z" }], "variation": 1 }], "fallthrough": { "variation": 0 } },
+        "op-semvergt": { "key": "op-semvergt", "type": "string", "on": true, "salt": "op", "variations": [{ "id": 0, "value": "no-match", "name": "no" }, { "id": 1, "value": "matched", "name": "yes" }], "offVariation": 0, "rules": [{ "id": "r", "conditions": [{ "attribute": "appVersion", "op": "semverGreaterThan", "value": "3.0.0" }], "variation": 1 }], "fallthrough": { "variation": 0 } },
+        "op-semverlt": { "key": "op-semverlt", "type": "string", "on": true, "salt": "op", "variations": [{ "id": 0, "value": "no-match", "name": "no" }, { "id": 1, "value": "matched", "name": "yes" }], "offVariation": 0, "rules": [{ "id": "r", "conditions": [{ "attribute": "appVersion", "op": "semverLessThan", "value": "3.0.0" }], "variation": 1 }], "fallthrough": { "variation": 0 } },
+        "op-exists": { "key": "op-exists", "type": "string", "on": true, "salt": "op", "variations": [{ "id": 0, "value": "no-match", "name": "no" }, { "id": 1, "value": "matched", "name": "yes" }], "offVariation": 0, "rules": [{ "id": "r", "conditions": [{ "attribute": "accountId", "op": "exists" }], "variation": 1 }], "fallthrough": { "variation": 0 } },
+        "op-notexists": { "key": "op-notexists", "type": "string", "on": true, "salt": "op", "variations": [{ "id": 0, "value": "no-match", "name": "no" }, { "id": 1, "value": "matched", "name": "yes" }], "offVariation": 0, "rules": [{ "id": "r", "conditions": [{ "attribute": "accountId", "op": "notExists" }], "variation": 1 }], "fallthrough": { "variation": 0 } }
+      }
+    }
+  },
+  "cases": [
+    { "name": "flag off always serves offVariation", "config": "base", "flag": "flag-off", "context": { "key": "u_1" }, "fallback": "__FALLBACK__", "expect": { "value": false, "reason": "off" } },
+    { "name": "flag off ignores its own fallthrough", "config": "base", "flag": "flag-off", "context": { "key": "u_2", "attributes": { "country": "BD" } }, "fallback": "__FALLBACK__", "expect": { "value": false, "reason": "off" } },
+
+    { "name": "individual target beats a matching rule", "config": "base", "flag": "flag-targets", "context": { "key": "u_42", "attributes": { "country": "BD" } }, "fallback": "__FALLBACK__", "expect": { "value": "target-value", "reason": "target" } },
+    { "name": "individual target for a second listed key", "config": "base", "flag": "flag-targets", "context": { "key": "u_77" }, "fallback": "__FALLBACK__", "expect": { "value": "target-value", "reason": "target" } },
+    { "name": "non-targeted user still matches the rule", "config": "base", "flag": "flag-targets", "context": { "key": "u_99", "attributes": { "country": "BD" } }, "fallback": "__FALLBACK__", "expect": { "value": "rule-value", "reason": "rule", "ruleId": "r1" } },
+    { "name": "non-targeted, non-matching user gets fallthrough", "config": "base", "flag": "flag-targets", "context": { "key": "u_99", "attributes": { "country": "US" } }, "fallback": "__FALLBACK__", "expect": { "value": "fallthrough-value", "reason": "fallthrough" } },
+
+    { "name": "rule ordering: first match wins (rule 1 over rule 2)", "config": "base", "flag": "flag-rule-order", "context": { "key": "u_1", "attributes": { "country": "BD", "plan": "pro" } }, "fallback": "__FALLBACK__", "expect": { "value": "rule-1", "reason": "rule", "ruleId": "r1" } },
+    { "name": "rule ordering: second rule matches when first does not", "config": "base", "flag": "flag-rule-order", "context": { "key": "u_2", "attributes": { "plan": "pro" } }, "fallback": "__FALLBACK__", "expect": { "value": "rule-2", "reason": "rule", "ruleId": "r2" } },
+    { "name": "rule ordering: third rule matches when first two do not", "config": "base", "flag": "flag-rule-order", "context": { "key": "u_3", "attributes": { "plan": "free" } }, "fallback": "__FALLBACK__", "expect": { "value": "rule-3", "reason": "rule", "ruleId": "r3" } },
+    { "name": "rule ordering: fallthrough when no rule matches", "config": "base", "flag": "flag-rule-order", "context": { "key": "u_4", "attributes": { "plan": "enterprise" } }, "fallback": "__FALLBACK__", "expect": { "value": "default", "reason": "fallthrough" } },
+
+    { "name": "segment match (100% rollout) serves the rule variation", "config": "base", "flag": "flag-segment-full", "context": { "key": "u_1", "attributes": { "plan": "beta" } }, "fallback": "__FALLBACK__", "expect": { "value": true, "reason": "rule", "ruleId": "r1" } },
+    { "name": "segment non-match falls through", "config": "base", "flag": "flag-segment-full", "context": { "key": "u_1", "attributes": { "plan": "free" } }, "fallback": "__FALLBACK__", "expect": { "value": false, "reason": "fallthrough" } },
+
+    { "name": "segment with percentage: key buckets inside the segment", "config": "base", "flag": "flag-segment-partial", "context": { "key": "u_seg_a", "attributes": { "plan": "beta" } }, "fallback": "__FALLBACK__", "expect": { "value": true, "reason": "rule", "ruleId": "r1" } },
+    { "name": "segment with percentage: another key inside the segment", "config": "base", "flag": "flag-segment-partial", "context": { "key": "u_seg_b", "attributes": { "plan": "beta" } }, "fallback": "__FALLBACK__", "expect": { "value": true, "reason": "rule", "ruleId": "r1" } },
+    { "name": "segment with percentage: a third key inside the segment", "config": "base", "flag": "flag-segment-partial", "context": { "key": "u_seg_c", "attributes": { "plan": "beta" } }, "fallback": "__FALLBACK__", "expect": { "value": true, "reason": "rule", "ruleId": "r1" } },
+    { "name": "segment with percentage: key buckets outside the segment", "config": "base", "flag": "flag-segment-partial", "context": { "key": "u_seg_d", "attributes": { "plan": "beta" } }, "fallback": "__FALLBACK__", "expect": { "value": false, "reason": "fallthrough" } },
+    { "name": "segment with percentage: another key outside the segment", "config": "base", "flag": "flag-segment-partial", "context": { "key": "u_seg_e", "attributes": { "plan": "beta" } }, "fallback": "__FALLBACK__", "expect": { "value": false, "reason": "fallthrough" } },
+
+    { "name": "bucketBy an attribute present on the context", "config": "base", "flag": "flag-bucketby", "context": { "key": "u_x", "attributes": { "accountId": "acct_1" } }, "fallback": "__FALLBACK__", "expect": { "value": "pro", "reason": "fallthrough", "bucket": 4558 } },
+    { "name": "bucketBy an attribute missing on the context falls back to the context key", "config": "base", "flag": "flag-bucketby", "context": { "key": "u_no_attr" }, "fallback": "__FALLBACK__", "expect": { "value": "base", "reason": "fallthrough", "bucket": 81852 } },
+
+    { "name": "golden bucket 0", "config": "base", "flag": "new-checkout", "context": { "key": "u_known_0" }, "fallback": "__FALLBACK__", "expect": { "value": false, "reason": "fallthrough", "bucket": 91430 } },
+    { "name": "golden bucket 1", "config": "base", "flag": "new-checkout", "context": { "key": "u_known_1" }, "fallback": "__FALLBACK__", "expect": { "value": true, "reason": "fallthrough", "bucket": 31252 } },
+    { "name": "golden bucket 2", "config": "base", "flag": "new-checkout", "context": { "key": "u_known_2" }, "fallback": "__FALLBACK__", "expect": { "value": true, "reason": "fallthrough", "bucket": 45534 } },
+    { "name": "golden bucket 3", "config": "base", "flag": "new-checkout", "context": { "key": "u_known_3" }, "fallback": "__FALLBACK__", "expect": { "value": false, "reason": "fallthrough", "bucket": 70487 } },
+    { "name": "golden bucket 4", "config": "base", "flag": "new-checkout", "context": { "key": "u_known_4" }, "fallback": "__FALLBACK__", "expect": { "value": false, "reason": "fallthrough", "bucket": 71120 } },
+    { "name": "golden bucket 5", "config": "base", "flag": "new-checkout", "context": { "key": "u_known_5" }, "fallback": "__FALLBACK__", "expect": { "value": false, "reason": "fallthrough", "bucket": 72044 } },
+    { "name": "golden bucket 6", "config": "base", "flag": "new-checkout", "context": { "key": "u_known_6" }, "fallback": "__FALLBACK__", "expect": { "value": false, "reason": "fallthrough", "bucket": 78856 } },
+    { "name": "golden bucket 7", "config": "base", "flag": "new-checkout", "context": { "key": "u_known_7" }, "fallback": "__FALLBACK__", "expect": { "value": false, "reason": "fallthrough", "bucket": 89082 } },
+    { "name": "golden bucket 8", "config": "base", "flag": "new-checkout", "context": { "key": "u_known_8" }, "fallback": "__FALLBACK__", "expect": { "value": false, "reason": "fallthrough", "bucket": 59746 } },
+    { "name": "golden bucket 9 (bucketing is exact for a known key)", "config": "base", "flag": "new-checkout", "context": { "key": "u_known_9" }, "fallback": "__FALLBACK__", "expect": { "value": true, "reason": "fallthrough", "bucket": 16785 } },
+
+    { "name": "weights of 0: a variation with weight 0 is never served", "config": "base", "flag": "flag-zero-weight", "context": { "key": "any_key_1" }, "fallback": "__FALLBACK__", "expect": { "value": true, "reason": "fallthrough" } },
+    { "name": "weights of 0: still never served for a different key", "config": "base", "flag": "flag-zero-weight", "context": { "key": "any_key_2" }, "fallback": "__FALLBACK__", "expect": { "value": true, "reason": "fallthrough" } },
+    { "name": "single-variation rollout always serves that variation", "config": "base", "flag": "flag-single-variation-rollout", "context": { "key": "any_key_1" }, "fallback": "__FALLBACK__", "expect": { "value": true, "reason": "fallthrough" } },
+    { "name": "single-variation rollout is independent of the key", "config": "base", "flag": "flag-single-variation-rollout", "context": { "key": "any_key_2" }, "fallback": "__FALLBACK__", "expect": { "value": true, "reason": "fallthrough" } },
+
+    { "name": "a malformed flag (no fallthrough variation or rollout) returns the fallback, never throws", "config": "base", "flag": "flag-malformed", "context": { "key": "u_1" }, "fallback": "__FALLBACK__", "expect": { "value": "__FALLBACK__", "reason": "error" } },
+    { "name": "an unknown flag key returns the fallback, never throws", "config": "base", "flag": "does-not-exist", "context": { "key": "u_1" }, "fallback": "__FALLBACK__", "expect": { "value": "__FALLBACK__", "reason": "error" } },
+
+    { "name": "op in: happy", "config": "base", "flag": "op-in", "context": { "key": "u_1", "attributes": { "country": "BD" } }, "fallback": "__FALLBACK__", "expect": { "value": "matched", "reason": "rule", "ruleId": "r" } },
+    { "name": "op in: missing attribute", "config": "base", "flag": "op-in", "context": { "key": "u_1" }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+    { "name": "op in: wrong type never matches or throws", "config": "base", "flag": "op-in", "context": { "key": "u_1", "attributes": { "country": 123 } }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+
+    { "name": "op notIn: happy", "config": "base", "flag": "op-notin", "context": { "key": "u_1", "attributes": { "country": "US" } }, "fallback": "__FALLBACK__", "expect": { "value": "matched", "reason": "rule", "ruleId": "r" } },
+    { "name": "op notIn: missing attribute is false, not true", "config": "base", "flag": "op-notin", "context": { "key": "u_1" }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+    { "name": "op notIn: value in the list does not match", "config": "base", "flag": "op-notin", "context": { "key": "u_1", "attributes": { "country": "BD" } }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+
+    { "name": "op equals: happy", "config": "base", "flag": "op-equals", "context": { "key": "u_1", "attributes": { "plan": "pro" } }, "fallback": "__FALLBACK__", "expect": { "value": "matched", "reason": "rule", "ruleId": "r" } },
+    { "name": "op equals: missing attribute", "config": "base", "flag": "op-equals", "context": { "key": "u_1" }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+    { "name": "op equals: wrong value", "config": "base", "flag": "op-equals", "context": { "key": "u_1", "attributes": { "plan": "free" } }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+
+    { "name": "op notEquals: happy", "config": "base", "flag": "op-notequals", "context": { "key": "u_1", "attributes": { "plan": "free" } }, "fallback": "__FALLBACK__", "expect": { "value": "matched", "reason": "rule", "ruleId": "r" } },
+    { "name": "op notEquals: missing attribute", "config": "base", "flag": "op-notequals", "context": { "key": "u_1" }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+    { "name": "op notEquals: equal value does not match", "config": "base", "flag": "op-notequals", "context": { "key": "u_1", "attributes": { "plan": "pro" } }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+
+    { "name": "op contains: happy", "config": "base", "flag": "op-contains", "context": { "key": "u_1", "attributes": { "email": "rafi@acme.test" } }, "fallback": "__FALLBACK__", "expect": { "value": "matched", "reason": "rule", "ruleId": "r" } },
+    { "name": "op contains: missing attribute", "config": "base", "flag": "op-contains", "context": { "key": "u_1" }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+    { "name": "op contains: does not contain", "config": "base", "flag": "op-contains", "context": { "key": "u_1", "attributes": { "email": "rafi@example.com" } }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+
+    { "name": "op startsWith: happy", "config": "base", "flag": "op-startswith", "context": { "key": "u_1", "attributes": { "plan": "enterprise" } }, "fallback": "__FALLBACK__", "expect": { "value": "matched", "reason": "rule", "ruleId": "r" } },
+    { "name": "op startsWith: missing attribute", "config": "base", "flag": "op-startswith", "context": { "key": "u_1" }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+    { "name": "op startsWith: does not start with", "config": "base", "flag": "op-startswith", "context": { "key": "u_1", "attributes": { "plan": "free" } }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+
+    { "name": "op endsWith: happy", "config": "base", "flag": "op-endswith", "context": { "key": "u_1", "attributes": { "email": "x@acme.test" } }, "fallback": "__FALLBACK__", "expect": { "value": "matched", "reason": "rule", "ruleId": "r" } },
+    { "name": "op endsWith: missing attribute", "config": "base", "flag": "op-endswith", "context": { "key": "u_1" }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+    { "name": "op endsWith: does not end with", "config": "base", "flag": "op-endswith", "context": { "key": "u_1", "attributes": { "email": "x@acme.com" } }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+
+    { "name": "op matchesRegex: happy", "config": "base", "flag": "op-matchesregex", "context": { "key": "u_1", "attributes": { "email": "rafi@acme.test" } }, "fallback": "__FALLBACK__", "expect": { "value": "matched", "reason": "rule", "ruleId": "r" } },
+    { "name": "op matchesRegex: missing attribute", "config": "base", "flag": "op-matchesregex", "context": { "key": "u_1" }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+    { "name": "op matchesRegex: does not match", "config": "base", "flag": "op-matchesregex", "context": { "key": "u_1", "attributes": { "email": "RAFI@acme.test" } }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+
+    { "name": "op greaterThan: happy", "config": "base", "flag": "op-greaterthan", "context": { "key": "u_1", "attributes": { "age": 10 } }, "fallback": "__FALLBACK__", "expect": { "value": "matched", "reason": "rule", "ruleId": "r" } },
+    { "name": "op greaterThan: missing attribute", "config": "base", "flag": "op-greaterthan", "context": { "key": "u_1" }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+    { "name": "op greaterThan: wrong type never coerces \"10\" > 9", "config": "base", "flag": "op-greaterthan", "context": { "key": "u_1", "attributes": { "age": "10" } }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+
+    { "name": "op lessThan: happy", "config": "base", "flag": "op-lessthan", "context": { "key": "u_1", "attributes": { "age": 5 } }, "fallback": "__FALLBACK__", "expect": { "value": "matched", "reason": "rule", "ruleId": "r" } },
+    { "name": "op lessThan: missing attribute", "config": "base", "flag": "op-lessthan", "context": { "key": "u_1" }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+    { "name": "op lessThan: wrong type", "config": "base", "flag": "op-lessthan", "context": { "key": "u_1", "attributes": { "age": "5" } }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+
+    { "name": "op before: happy", "config": "base", "flag": "op-before", "context": { "key": "u_1", "attributes": { "signupDate": "2025-06-01T00:00:00Z" } }, "fallback": "__FALLBACK__", "expect": { "value": "matched", "reason": "rule", "ruleId": "r" } },
+    { "name": "op before: missing attribute", "config": "base", "flag": "op-before", "context": { "key": "u_1" }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+    { "name": "op before: unparseable date", "config": "base", "flag": "op-before", "context": { "key": "u_1", "attributes": { "signupDate": "not-a-date" } }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+
+    { "name": "op after: happy", "config": "base", "flag": "op-after", "context": { "key": "u_1", "attributes": { "signupDate": "2026-06-01T00:00:00Z" } }, "fallback": "__FALLBACK__", "expect": { "value": "matched", "reason": "rule", "ruleId": "r" } },
+    { "name": "op after: missing attribute", "config": "base", "flag": "op-after", "context": { "key": "u_1" }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+    { "name": "op after: unparseable date", "config": "base", "flag": "op-after", "context": { "key": "u_1", "attributes": { "signupDate": "garbage" } }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+
+    { "name": "op semverGreaterThan: happy", "config": "base", "flag": "op-semvergt", "context": { "key": "u_1", "attributes": { "appVersion": "3.1.0" } }, "fallback": "__FALLBACK__", "expect": { "value": "matched", "reason": "rule", "ruleId": "r" } },
+    { "name": "op semverGreaterThan: missing attribute", "config": "base", "flag": "op-semvergt", "context": { "key": "u_1" }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+    { "name": "op semverGreaterThan: unparseable version", "config": "base", "flag": "op-semvergt", "context": { "key": "u_1", "attributes": { "appVersion": "not-a-version" } }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+
+    { "name": "op semverLessThan: happy", "config": "base", "flag": "op-semverlt", "context": { "key": "u_1", "attributes": { "appVersion": "2.9.9" } }, "fallback": "__FALLBACK__", "expect": { "value": "matched", "reason": "rule", "ruleId": "r" } },
+    { "name": "op semverLessThan: missing attribute", "config": "base", "flag": "op-semverlt", "context": { "key": "u_1" }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+    { "name": "op semverLessThan: unparseable version", "config": "base", "flag": "op-semverlt", "context": { "key": "u_1", "attributes": { "appVersion": "??" } }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+
+    { "name": "op exists: attribute present", "config": "base", "flag": "op-exists", "context": { "key": "u_1", "attributes": { "accountId": "acc_1" } }, "fallback": "__FALLBACK__", "expect": { "value": "matched", "reason": "rule", "ruleId": "r" } },
+    { "name": "op exists: attribute present but null still counts as existing", "config": "base", "flag": "op-exists", "context": { "key": "u_1", "attributes": { "accountId": null } }, "fallback": "__FALLBACK__", "expect": { "value": "matched", "reason": "rule", "ruleId": "r" } },
+    { "name": "op exists: attribute absent", "config": "base", "flag": "op-exists", "context": { "key": "u_1" }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } },
+
+    { "name": "op notExists: attribute absent", "config": "base", "flag": "op-notexists", "context": { "key": "u_1" }, "fallback": "__FALLBACK__", "expect": { "value": "matched", "reason": "rule", "ruleId": "r" } },
+    { "name": "op notExists: attribute present", "config": "base", "flag": "op-notexists", "context": { "key": "u_1", "attributes": { "accountId": "acc_1" } }, "fallback": "__FALLBACK__", "expect": { "value": "no-match", "reason": "fallthrough" } }
+  ]
+}
